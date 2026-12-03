@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;padding:0}[hidden]{display:none!important}body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<title>우리모두 부자되기 프로젝트</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* 레이아웃: 상단 빠른생성 -> 번호 입력(5세트x6) -> 결과(5세트, 섞기/다르게섞기) 순서의 단일 컬럼 스택 */
+  :root{
+    --bg:#f7f4ee;
+    --surface:#ffffff;
+    --surface-2:#efeae1;
+    --fg:#211f1c;
+    --muted:#746c62;
+    --accent:#c23b22;
+    --accent-fg:#ffffff;
+    --border:#e3dcd0;
+    --ball-1:#f0ab1f;
+    --ball-2:#4a9fc9;
+    --ball-3:#d9654f;
+    --ball-4:#9a9a9a;
+    --ball-5:#7cab4a;
+    --ball-ink:#20201c;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#17150f;
+      --surface:#211e18;
+      --surface-2:#2b2720;
+      --fg:#f2ede3;
+      --muted:#a89d8d;
+      --accent:#ff8a63;
+      --accent-fg:#1c1008;
+      --border:#3a352b;
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#17150f;
+    --surface:#211e18;
+    --surface-2:#2b2720;
+    --fg:#f2ede3;
+    --muted:#a89d8d;
+    --accent:#ff8a63;
+    --accent-fg:#1c1008;
+    --border:#3a352b;
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',sans-serif;
+    padding-left:max(16px, env(safe-area-inset-left, 0px));
+    padding-right:max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap{max-width:480px;margin:0 auto;padding-block:20px 48px;display:flex;flex-direction:column;gap:20px}
+
+  h1{font-size:1.3rem;margin:0;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:.82rem;margin:2px 0 0}
+
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:16px;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .card h2{font-size:.95rem;margin:0;display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .card-close{
+    background:transparent;border:none;color:var(--muted);cursor:pointer;
+    width:26px;height:26px;border-radius:50%;padding:0;min-height:auto;font-size:.85rem;
+    display:flex;align-items:center;justify-content:center;flex:none;
+  }
+  .card-close:hover{background:var(--surface-2)}
+  .eyebrow{font-size:.68rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;font-weight:700}
+  .result-headline{color:var(--accent);font-size:.9rem;font-weight:800}
+
+  button{
+    font-family:inherit;
+    font-size:.9rem;
+    font-weight:700;
+    border-radius:10px;
+    border:1px solid var(--border);
+    background:var(--surface-2);
+    color:var(--fg);
+    padding:11px 14px;
+    cursor:pointer;
+    min-height:44px;
+  }
+  button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+  button:active{transform:translateY(1px)}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap}
+  .btn-row button{flex:1;min-width:0}
+  .ocr-main-btn{border-color:var(--ball-2);color:var(--ball-2)}
+
+  .balls{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .ball{
+    width:100%;aspect-ratio:1;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:1.15rem;color:var(--ball-ink);
+    box-shadow:inset 0 -3px 5px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.12);
+  }
+  .ball.g1{background:var(--ball-1)}
+  .ball.g2{background:var(--ball-2)}
+  .ball.g3{background:var(--ball-3);color:#2a0d0d}
+  .ball.g4{background:var(--ball-4);color:#1f1f1f}
+  .ball.g5{background:var(--ball-5);color:#1c2608}
+  .ball.empty{background:var(--surface-2);color:var(--muted);border:1px dashed var(--border);box-shadow:none}
+
+  .set-row{display:flex;align-items:center;gap:10px}
+  .set-row .tag{
+    font-size:.72rem;font-weight:700;color:var(--muted);
+    width:34px;flex:none;
+  }
+  .set-row .balls{flex:1;min-width:0}
+  .input-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+  .num-input{
+    width:100%;height:38px;text-align:center;
+    border-radius:9px;border:1px solid var(--border);
+    background:var(--surface-2);color:var(--fg);
+    font-size:.95rem;font-weight:700;
+    font-variant-numeric:tabular-nums;
+  }
+  .num-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+  .input-set{display:flex;flex-direction:column;gap:6px}
+  .set-label-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .set-label{font-size:.72rem;font-weight:700;color:var(--muted);margin-right:auto}
+  .mini-btn{
+    min-height:auto;flex:none;
+    padding:3px 11px;font-size:.68rem;font-weight:700;
+    border-radius:999px;background:transparent;
+  }
+  .pick-btn{border:1px solid var(--accent);color:var(--accent)}
+  .clear-btn{border:1px solid var(--border);color:var(--muted)}
+
+  .picker-overlay{
+    position:fixed;inset:0;
+    background:rgba(20,18,14,.55);
+    display:flex;align-items:center;justify-content:center;
+    padding:max(16px, env(safe-area-inset-top,0px)) max(16px, env(safe-area-inset-right,0px)) max(16px, env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-left,0px));
+    z-index:50;
+  }
+  .picker-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:18px;
+    padding:18px;width:100%;max-width:360px;max-height:86vh;overflow-y:auto;
+    display:flex;flex-direction:column;gap:14px;
+    box-shadow:0 24px 60px rgba(0,0,0,.35);
+  }
+  .picker-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:.95rem}
+  .picker-close{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:50%;
+    width:32px;height:32px;padding:0;min-height:auto;font-size:.9rem;flex:none;
+  }
+  .picker-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+  .pick-num{
+    width:100%;aspect-ratio:1;border-radius:50%;padding:0;min-height:auto;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:900;font-size:1.05rem;border:none;
+    box-shadow:inset 0 -3px 5px rgba(0,0,0,.14), 0 1px 2px rgba(0,0,0,.12);
+  }
+  .pick-num.g1{background:var(--ball-1);color:var(--ball-ink)}
+  .pick-num.g2{background:var(--ball-2);color:var(--ball-ink)}
+  .pick-num.g3{background:var(--ball-3);color:#2a0d0d}
+  .pick-num.g4{background:var(--ball-4);color:#1f1f1f}
+  .pick-num.g5{background:var(--ball-5);color:#1c2608}
+  .pick-num.selected{outline:3px solid var(--accent);outline-offset:2px}
+
+  .result-sets{display:flex;flex-direction:column;gap:10px}
+  .msg{
+    font-size:.8rem;color:var(--accent);font-weight:700;
+    background:var(--surface-2);border-radius:10px;padding:9px 11px;
+  }
+  .hint{font-size:.76rem;color:var(--muted);line-height:1.5}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.7rem;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:4px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:none}
+
+  footer{color:var(--muted);font-size:.72rem;line-height:1.6;text-align:center;padding-top:4px}
+
+  .top-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .reset-btn{
+    flex:none;min-height:auto;padding:6px 14px;font-size:.75rem;font-weight:700;
+    border-radius:999px;background:transparent;border:1px solid var(--border);color:var(--muted);
+  }
+</style>
+</head><body>
+
+
+
+
+
+
+<div class="wrap">
+  <div class="top-bar">
+    <div>
+      <h1>우리모두 부자되기 프로젝트</h1>
+      <p class="sub">1~45 중 랜덤 번호 생성 · 내가 입력한 번호를 제외한 조합 만들기</p>
+    </div>
+    <button type="button" class="reset-btn" id="resetBtn">초기화</button>
+  </div>
+
+  <div class="card">
+    <h2><span class="eyebrow">6개 번호 랜덤으로 생성됨</span></h2>
+    <div class="balls" id="quickBalls"></div>
+    <div class="btn-row">
+      <button id="quickBtn">랜덤 6개 생성</button>
+      <button id="quickAddBtn">입력란에 추가</button>
+    </div>
+    <p class="hint" id="quickMsg"></p>
+  </div>
+
+  <div class="card">
+    <p class="hint">아래에 숫자를 입력하면 그 숫자 제외한 나머지 숫자들로 랜덤하게 5개 세트 조합을 만듭니다.</p>
+    <div class="btn-row">
+      <button type="button" class="ocr-main-btn" id="ocrBtn">사진으로 한번에 입력 (촬영/업로드)</button>
+    </div>
+    <p class="hint" id="ocrMsg"></p>
+    <input type="file" id="ocrFileInput" accept="image/*" hidden>
+    <div id="inputSets" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="btn-row">
+      <button id="clearAllBtn">전체 비우기</button>
+      <button class="primary" id="genBtn">생성</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard1" hidden>
+    <h2><span class="result-headline">1등 가즈앗!!!! 우리모두 함께 가잣!</span><button type="button" class="card-close" id="closeCard1Btn" aria-label="닫기">✕</button></h2>
+    <div id="resultMsg1"></div>
+    <div class="result-sets" id="resultSets1"></div>
+    <div class="btn-row">
+      <button id="shuffleBtn1">재조합</button>
+      <button id="diffShuffleBtn1">다르게 조합</button>
+    </div>
+    <p class="hint">재조합 / 다르게 조합을 처음 누르면 이 결과는 그대로 남고, 아래에 새 섹션이 생깁니다 (최초 1회).</p>
+  </div>
+
+  <div class="card" id="resultCard2" hidden>
+    <h2><span class="eyebrow" id="resultCard2Title">1차 재조합 결과</span><button type="button" class="card-close" id="closeCard2Btn" aria-label="닫기">✕</button></h2>
+    <div id="resultMsg2"></div>
+    <div class="result-sets" id="resultSets2"></div>
+    <div class="btn-row">
+      <button id="shuffleBtn2">재조합</button>
+      <button id="diffShuffleBtn2">다르게 조합</button>
+    </div>
+    <p class="hint">여기서부터는 이 섹션 안에서 계속 재조합됩니다 (반복 가능).</p>
+  </div>
+
+  <div class="picker-overlay" id="pickerOverlay" hidden>
+    <div class="picker-card">
+      <div class="picker-head">
+        <span id="pickerTitle">숫자 선택 (0/6)</span>
+        <button type="button" class="picker-close" id="pickerClose" aria-label="닫기">✕</button>
+      </div>
+      <div class="picker-grid" id="pickerGrid"></div>
+    </div>
+  </div>
+
+  <div class="picker-overlay" id="resetOverlay" hidden>
+    <div class="picker-card" style="gap:16px">
+      <div class="picker-head"><span>초기화 확인</span></div>
+      <p class="hint" style="margin:0;color:var(--fg);font-size:.85rem">클릭 시 내용이 초기화 됩니다. 계속하시겠습니까?</p>
+      <div class="btn-row">
+        <button type="button" id="resetCancelBtn">취소</button>
+        <button type="button" class="primary" id="resetConfirmBtn">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><i class="dot" style="background:var(--ball-1)"></i>1–10</span>
+    <span><i class="dot" style="background:var(--ball-2)"></i>11–20</span>
+    <span><i class="dot" style="background:var(--ball-3)"></i>21–30</span>
+    <span><i class="dot" style="background:var(--ball-4)"></i>31–40</span>
+    <span><i class="dot" style="background:var(--ball-5)"></i>41–45</span>
+  </div>
+
+  <footer>번호는 모두 무작위로 생성되며, 당첨을 보장하지 않습니다.<br>동행복권 로또 6/45 규칙(1~45 중 6개)을 기준으로 합니다.</footer>
+</div>
+
+<script>
+(function(){
+  function ballGroup(n){
+    if(n<=10) return 'g1';
+    if(n<=20) return 'g2';
+    if(n<=30) return 'g3';
+    if(n<=40) return 'g4';
+    return 'g5';
+  }
+  function ballEl(n){
+    const d=document.createElement('div');
+    if(n==null){ d.className='ball empty'; d.textContent='-'; return d; }
+    d.className='ball '+ballGroup(n);
+    d.textContent=n;
+    return d;
+  }
+  function sampleUnique(arr,n){
+    const copy=arr.slice();
+    const out=[];
+    for(let i=0;i<n && copy.length>0;i++){
+      const idx=Math.floor(Math.random()*copy.length);
+      out.push(copy.splice(idx,1)[0]);
+    }
+    return out;
+  }
+  function fullPool(excludedSet){
+    const pool=[];
+    for(let i=1;i<=45;i++) if(!excludedSet.has(i)) pool.push(i);
+    return pool;
+  }
+  function generateFiveSets(pool){
+    if(pool.length===0) return {sets:[], message:'남은 숫자가 없어 세트를 만들 수 없습니다.'};
+    if(pool.length<6){
+      return {sets:[sampleUnique(pool, pool.length)], message:'남은 숫자가 '+pool.length+'개 밖에 없어 1세트만 만들었습니다.'};
+    }
+    const sets=[];
+    for(let i=0;i<5;i++) sets.push(sampleUnique(pool,6));
+    return {sets, message:null};
+  }
+
+  // 생성 결과(1섹션)용: 1~4세트는 입력 번호를 완전히 제외한 숫자로, 마지막 5세트만
+  // 입력 번호 중 랜덤 2개를 포함시키고 나머지 4자리는 입력 안 한 숫자들(pool)로 채운다.
+  function generateFiveSetsForced(pool, excludedArr){
+    if(pool.length===0) return {sets:[], message:'남은 숫자가 없어 세트를 만들 수 없습니다.'};
+    if(pool.length<6){
+      return {sets:[sampleUnique(pool, pool.length)], message:'남은 숫자가 '+pool.length+'개 밖에 없어 1세트만 만들었습니다.'};
+    }
+    const sets=[];
+    for(let i=0;i<4;i++) sets.push(sampleUnique(pool,6));
+    const forcedCount=Math.min(2, excludedArr.length);
+    const forced=sampleUnique(excludedArr, forcedCount);
+    const need=6-forcedCount;
+    // 강제 포함된 번호가 풀에도 있으면 한 세트에 같은 번호가 두 번 나오므로 풀에서 뺀다
+    const poolForFifth=pool.filter(n=>forced.indexOf(n)<0);
+    sets.push(forced.concat(sampleUnique(poolForFifth, need)));
+    const message = forcedCount>0
+      ? '5세트에는 입력하신 번호 중 '+forced.slice().sort((a,b)=>a-b).join(', ')+'번이 포함되었습니다.'
+      : null;
+    return {sets, message};
+  }
+
+  // 빠른 생성
+  const quickBalls=document.getElementById('quickBalls');
+  const quickMsg=document.getElementById('quickMsg');
+  let lastQuickSet=[];
+
+  function showQuickMsg(text){
+    quickMsg.textContent=text;
+  }
+
+  document.getElementById('quickBtn').addEventListener('click', function(){
+    const pool=[]; for(let i=1;i<=45;i++) pool.push(i);
+    lastQuickSet=sampleUnique(pool,6).sort((a,b)=>a-b);
+    quickBalls.innerHTML='';
+    lastQuickSet.forEach(n=>quickBalls.appendChild(ballEl(n)));
+    showQuickMsg('');
+  });
+
+  function findEmptySetIndex(){
+    for(let s=1;s<=5;s++){
+      let allEmpty=true;
+      for(let c=0;c<6;c++){
+        if(document.getElementById('inp-'+s+'-'+c).value!==''){ allEmpty=false; break; }
+      }
+      if(allEmpty) return s;
+    }
+    return null;
+  }
+
+  document.getElementById('quickAddBtn').addEventListener('click', function(){
+    if(!lastQuickSet.length){
+      showQuickMsg('먼저 "랜덤 6개 생성"을 눌러주세요.');
+      return;
+    }
+    const idx=findEmptySetIndex();
+    if(idx==null){
+      showQuickMsg('번호 입력 5세트가 모두 채워져 있습니다. 먼저 일부를 비워주세요.');
+      return;
+    }
+    for(let c=0;c<6;c++){
+      document.getElementById('inp-'+idx+'-'+c).value=lastQuickSet[c];
+    }
+    showQuickMsg(idx+'세트에 번호를 넣었습니다.');
+  });
+
+  // 번호 입력 (5세트 x 6칸)
+  const inputSetsEl=document.getElementById('inputSets');
+  for(let s=1;s<=5;s++){
+    const wrap=document.createElement('div');
+    wrap.className='input-set';
+    const labelRow=document.createElement('div');
+    labelRow.className='set-label-row';
+    const label=document.createElement('span');
+    label.className='set-label';
+    label.textContent=s+'세트';
+    const pickBtn=document.createElement('button');
+    pickBtn.type='button';
+    pickBtn.className='mini-btn pick-btn';
+    pickBtn.textContent='선택';
+    pickBtn.addEventListener('click', function(){ openPicker(s); });
+    const clearBtn=document.createElement('button');
+    clearBtn.type='button';
+    clearBtn.className='mini-btn clear-btn';
+    clearBtn.textContent='비우기';
+    clearBtn.addEventListener('click', function(){ clearSet(s); });
+    labelRow.appendChild(label);
+    labelRow.appendChild(pickBtn);
+    labelRow.appendChild(clearBtn);
+    const grid=document.createElement('div');
+    grid.className='input-grid';
+    for(let c=0;c<6;c++){
+      const inp=document.createElement('input');
+      inp.type='text';
+      inp.inputMode='numeric';
+      inp.pattern='[0-9]*';
+      inp.maxLength=2;
+      inp.className='num-input set-input';
+      inp.id='inp-'+s+'-'+c;
+      inp.dataset.set=s;
+      inp.dataset.col=c;
+      inp.addEventListener('input', function(){
+        this.value=this.value.replace(/[^0-9]/g,'');
+        if(this.value.length>=2){
+          const curS=parseInt(this.dataset.set,10);
+          const curC=parseInt(this.dataset.col,10);
+          let nextId;
+          if(curC<5) nextId='inp-'+curS+'-'+(curC+1);
+          else if(curS<5) nextId='inp-'+(curS+1)+'-0';
+          if(nextId){
+            const nextEl=document.getElementById(nextId);
+            if(nextEl) nextEl.focus();
+          }
+        }
+      });
+      inp.addEventListener('blur', function(){
+        if(this.value===''){ return; }
+        let v=parseInt(this.value,10);
+        if(isNaN(v)) v='';
+        else if(v<1) v=1;
+        else if(v>45) v=45;
+        this.value=v;
+      });
+      grid.appendChild(inp);
+    }
+    wrap.appendChild(labelRow);
+    wrap.appendChild(grid);
+    inputSetsEl.appendChild(wrap);
+  }
+
+  function clearSet(setIndex){
+    for(let c=0;c<6;c++) document.getElementById('inp-'+setIndex+'-'+c).value='';
+  }
+  document.getElementById('clearAllBtn').addEventListener('click', function(){
+    for(let s=1;s<=5;s++) clearSet(s);
+  });
+
+  // 숫자 선택 팝업 (1~45 터치 선택)
+  const pickerOverlay=document.getElementById('pickerOverlay');
+  const pickerGrid=document.getElementById('pickerGrid');
+  const pickerTitle=document.getElementById('pickerTitle');
+  let pickerTarget=null;
+  let pickerSelected=[];
+
+  for(let n=1;n<=45;n++){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.className='pick-num '+ballGroup(n);
+    btn.textContent=n;
+    btn.dataset.num=n;
+    btn.addEventListener('click', function(){
+      const num=parseInt(this.dataset.num,10);
+      const idx=pickerSelected.indexOf(num);
+      if(idx>=0){
+        pickerSelected.splice(idx,1);
+        this.classList.remove('selected');
+      } else {
+        if(pickerSelected.length>=6) return;
+        pickerSelected.push(num);
+        this.classList.add('selected');
+      }
+      pickerTitle.textContent='숫자 선택 ('+pickerSelected.length+'/6)';
+      if(pickerSelected.length===6) applyPickerSelection();
+    });
+    pickerGrid.appendChild(btn);
+  }
+
+  function openPicker(setIndex){
+    pickerTarget=setIndex;
+    pickerSelected=[];
+    pickerTitle.textContent='숫자 선택 (0/6)';
+    pickerGrid.querySelectorAll('.pick-num').forEach(b=>b.classList.remove('selected'));
+    pickerOverlay.hidden=false;
+  }
+  function closePicker(){
+    pickerOverlay.hidden=true;
+    pickerTarget=null;
+  }
+  function applyPickerSelection(){
+    if(pickerTarget==null) return;
+    for(let c=0;c<6;c++){
+      document.getElementById('inp-'+pickerTarget+'-'+c).value=pickerSelected[c];
+    }
+    closePicker();
+  }
+  document.getElementById('pickerClose').addEventListener('click', closePicker);
+  pickerOverlay.addEventListener('click', function(e){
+    if(e.target===pickerOverlay) closePicker();
+  });
+
+  // 사진으로 번호 한번에 입력 (OCR) - 폰 브라우저 안에서 Tesseract.js로 직접 인식. 로그인/서버/API 키 불필요.
+  const TESS_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  let tessWorkerPromise=null;
+  let ocrBusy=false;
+  const ocrMsgEl=document.getElementById('ocrMsg');
+  const ocrFileInput=document.getElementById('ocrFileInput');
+  const ocrBtn=document.getElementById('ocrBtn');
+
+  function setOcrMsg(text){ ocrMsgEl.textContent=text; }
+
+  function loadScript(src){
+    return new Promise(function(resolve,reject){
+      if(window.Tesseract){ resolve(); return; }
+      const s=document.createElement('script');
+      s.src=src; s.onload=function(){ resolve(); }; s.onerror=function(){ reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+  function getWorker(){
+    if(!tessWorkerPromise){
+      tessWorkerPromise=(async function(){
+        // 1) 같은 사이트에 함께 올린 파일(tess/)을 먼저 사용, 2) 안 되면 CDN으로 대체
+        try{
+          await loadScript('tess/tesseract.min.js');
+          const w=await window.Tesseract.createWorker('eng',1,{workerPath:'tess/worker.min.js',corePath:'tess/',langPath:'tess/',gzip:true});
+          await w.setParameters({tessedit_pageseg_mode:'6'});
+          return w;
+        }catch(localErr){
+          window.Tesseract=undefined;
+          await loadScript(TESS_URL);
+          const w=await window.Tesseract.createWorker('eng');
+          await w.setParameters({tessedit_pageseg_mode:'6'});
+          return w;
+        }
+      })();
+      tessWorkerPromise.catch(function(){ tessWorkerPromise=null; });
+    }
+    return tessWorkerPromise;
+  }
+
+  // 사진을 키우거나 줄이고 흑백 대비를 높여 인식률을 올린다
+  function preprocessImage(file){
+    return new Promise(function(resolve,reject){
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      img.onload=function(){
+        const targetW=1200; // 너무 크게 키우면 오히려 인식률이 떨어져서 1200px 근처로 맞춘다
+        const scale=Math.min(1.5, targetW/img.width);
+        const w=Math.round(img.width*scale), h=Math.round(img.height*scale);
+        const cv=document.createElement('canvas');
+        cv.width=w; cv.height=h;
+        const ctx=cv.getContext('2d');
+        ctx.drawImage(img,0,0,w,h);
+        try{
+          const d=ctx.getImageData(0,0,w,h), p=d.data;
+          let min=255,max=0;
+          for(let i=0;i<p.length;i+=4){
+            const g=(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114);
+            p[i]=g; if(g<min)min=g; if(g>max)max=g;
+          }
+          const range=Math.max(1,max-min);
+          for(let i=0;i<p.length;i+=4){
+            const v=Math.max(0,Math.min(255,(p[i]-min)*255/range));
+            p[i]=p[i+1]=p[i+2]=v;
+          }
+          ctx.putImageData(d,0,0);
+        }catch(e){ /* 대비 보정 실패해도 원본으로 계속 */ }
+        URL.revokeObjectURL(url);
+        resolve(cv);
+      };
+      img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('image')); };
+      img.src=url;
+    });
+  }
+
+  // 인식된 글자에서 로또 줄(1~45 숫자 6개)을 뽑는다. 날짜/회차/바코드 같은 긴 숫자는 무시된다.
+  function parseLottoRows(lineTexts){
+    const rows=[];
+    lineTexts.forEach(function(t){
+      // 날짜/시간/회차/바코드 줄(4자리 이상 숫자, '/', ':')은 로또 번호 줄이 아니므로 건너뛴다
+      if(/\d{4,}|[\/:]/.test(t)) return;
+      const nums=[];
+      String(t).split(/[^0-9]+/).forEach(function(tok){
+        if(/^\d{1,2}$/.test(tok)){
+          const n=parseInt(tok,10);
+          if(n>=1 && n<=45) nums.push(n);
+        }
+      });
+      // 같은 줄에서 중복 제거, 6개 초과면 뒤의 6개(앞쪽 A/자동 등의 잡음 제외)
+      const uniq=nums.filter(function(n,i){ return nums.indexOf(n)===i; });
+      // 4개 이상 읽힌 줄만 로또 줄로 본다(날짜 등 잡음 줄 제외). 6개 미만이면 읽은 것만 채우고 나머지는 비워 둔다
+      if(uniq.length>=4) rows.push(uniq.slice(-6));
+    });
+    return rows.slice(0,5);
+  }
+
+  ocrBtn.addEventListener('click', function(){
+    if(ocrBusy) return;
+    ocrFileInput.click();
+  });
+
+  ocrFileInput.addEventListener('change', async function(e){
+    const file=e.target.files && e.target.files[0];
+    this.value='';
+    if(!file) return;
+    ocrBusy=true;
+    ocrBtn.disabled=true;
+    try{
+      setOcrMsg('사진을 준비하고 있습니다...');
+      const canvas=await preprocessImage(file);
+      setOcrMsg('인식 도구를 불러오는 중입니다 (처음 한 번은 조금 걸려요)...');
+      const worker=await getWorker();
+      setOcrMsg('사진에서 번호를 인식하고 있습니다...');
+      const res=await worker.recognize(canvas);
+      const data=res.data||{};
+      let lineTexts=(data.lines||[]).map(function(l){ return l.text; });
+      if(!lineTexts.length && data.text) lineTexts=String(data.text).split('\n');
+      const rows=parseLottoRows(lineTexts);
+      let filled=0, partial=0;
+      rows.forEach(function(nums,idx){
+        const s=idx+1;
+        for(let c=0;c<6;c++) document.getElementById('inp-'+s+'-'+c).value = nums[c]!==undefined ? nums[c] : '';
+        if(nums.length<6) partial++;
+        filled++;
+      });
+      if(filled===0){
+        setOcrMsg('사진에서 번호를 인식하지 못했습니다. 용지가 화면에 크게, 밝고 선명하게 나오도록 다시 찍거나 직접 입력해주세요.');
+      } else {
+        setOcrMsg(filled+'개 세트에 번호를 입력했습니다. 인식이 틀릴 수 있으니 숫자를 꼭 확인하고, 틀리거나 빈 칸은 직접 수정해주세요.'+(partial?' (일부 줄은 6개를 다 읽지 못했습니다)':''));
+      }
+    }catch(err){
+      if(err && err.message==='load'){
+        setOcrMsg('인식 도구를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하거나 직접 입력해주세요.');
+      } else {
+        setOcrMsg('사진 인식 중 오류가 발생했습니다. 직접 입력해주세요.');
+      }
+    } finally {
+      ocrBusy=false;
+      ocrBtn.disabled=false;
+    }
+  });
+
+  function getExcludedFromInputs(){
+    const inputs=document.querySelectorAll('.set-input');
+    const nums=new Set();
+    inputs.forEach(inp=>{
+      const v=parseInt(inp.value,10);
+      if(!isNaN(v) && v>=1 && v<=45) nums.add(v);
+    });
+    return nums;
+  }
+
+  const resultCard1=document.getElementById('resultCard1');
+  const resultMsg1=document.getElementById('resultMsg1');
+  const resultSets1=document.getElementById('resultSets1');
+  const resultCard2=document.getElementById('resultCard2');
+  const resultMsg2=document.getElementById('resultMsg2');
+  const resultSets2=document.getElementById('resultSets2');
+
+  let pool1=[];
+  let pool2=[];
+  let section2Created=false;
+  let excludedArray1=[];
+
+  function renderResult(msgEl, setsEl, result){
+    setsEl.innerHTML='';
+    msgEl.innerHTML = result.message ? '<div class="msg">'+result.message+'</div>' : '';
+    result.sets.forEach((set,i)=>{
+      const row=document.createElement('div');
+      row.className='set-row';
+      const tag=document.createElement('div');
+      tag.className='tag';
+      tag.textContent=(i+1)+'세트';
+      const balls=document.createElement('div');
+      balls.className='balls';
+      set.slice().sort((a,b)=>a-b).forEach(n=>balls.appendChild(ballEl(n)));
+      row.appendChild(tag);
+      row.appendChild(balls);
+      setsEl.appendChild(row);
+    });
+  }
+
+  function collectShown(setsEl){
+    const shown=new Set();
+    setsEl.querySelectorAll('.ball').forEach(b=>{
+      const n=parseInt(b.textContent,10);
+      if(!isNaN(n)) shown.add(n);
+    });
+    return shown;
+  }
+
+  document.getElementById('genBtn').addEventListener('click', function(){
+    const excluded=getExcludedFromInputs();
+    excludedArray1=Array.from(excluded);
+    pool1=fullPool(excluded);
+    renderResult(resultMsg1, resultSets1, generateFiveSetsForced(pool1, excludedArray1));
+    resultCard1.hidden=false;
+    section2Created=false;
+    resultCard2.hidden=true;
+    resultSets2.innerHTML='';
+    resultMsg2.innerHTML='';
+  });
+
+  document.getElementById('shuffleBtn1').addEventListener('click', function(){
+    if(!section2Created){
+      pool2=pool1.slice();
+      renderResult(resultMsg2, resultSets2, generateFiveSets(pool2));
+      resultCard2.hidden=false;
+      section2Created=true;
+    } else {
+      renderResult(resultMsg1, resultSets1, generateFiveSetsForced(pool1, excludedArray1));
+    }
+  });
+
+  // 다르게 조합: 화면에 보이는 숫자 + 사용자가 입력한 숫자를 모두 제외한 새 풀
+  function poolWithoutShown(shown){
+    const ex=new Set(shown);
+    excludedArray1.forEach(n=>ex.add(n));
+    return fullPool(ex);
+  }
+
+  document.getElementById('diffShuffleBtn1').addEventListener('click', function(){
+    const shown=collectShown(resultSets1);
+    if(!section2Created){
+      pool2=poolWithoutShown(shown);
+      renderResult(resultMsg2, resultSets2, generateFiveSets(pool2));
+      resultCard2.hidden=false;
+      section2Created=true;
+    } else {
+      pool1=poolWithoutShown(shown);
+      renderResult(resultMsg1, resultSets1, generateFiveSetsForced(pool1, excludedArray1));
+    }
+  });
+
+  document.getElementById('shuffleBtn2').addEventListener('click', function(){
+    renderResult(resultMsg2, resultSets2, generateFiveSets(pool2));
+  });
+
+  document.getElementById('diffShuffleBtn2').addEventListener('click', function(){
+    const shown=collectShown(resultSets2);
+    pool2=poolWithoutShown(shown);
+    renderResult(resultMsg2, resultSets2, generateFiveSets(pool2));
+  });
+
+  // 결과 섹션 닫기
+  document.getElementById('closeCard1Btn').addEventListener('click', function(){
+    resultCard1.hidden=true;
+    resultSets1.innerHTML='';
+    resultMsg1.innerHTML='';
+    resultCard2.hidden=true;
+    resultSets2.innerHTML='';
+    resultMsg2.innerHTML='';
+    pool1=[];
+    pool2=[];
+    section2Created=false;
+    excludedArray1=[];
+  });
+  document.getElementById('closeCard2Btn').addEventListener('click', function(){
+    resultCard2.hidden=true;
+    resultSets2.innerHTML='';
+    resultMsg2.innerHTML='';
+    pool2=[];
+    section2Created=false;
+  });
+
+  // 초기화
+  const resetOverlay=document.getElementById('resetOverlay');
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    resetOverlay.hidden=false;
+  });
+  document.getElementById('resetCancelBtn').addEventListener('click', function(){
+    resetOverlay.hidden=true;
+  });
+  resetOverlay.addEventListener('click', function(e){
+    if(e.target===resetOverlay) resetOverlay.hidden=true;
+  });
+  document.getElementById('resetConfirmBtn').addEventListener('click', function(){
+    for(let s=1;s<=5;s++) clearSet(s);
+    quickBalls.innerHTML='';
+    lastQuickSet=[];
+    showQuickMsg('');
+    resultCard1.hidden=true;
+    resultSets1.innerHTML='';
+    resultMsg1.innerHTML='';
+    resultCard2.hidden=true;
+    resultSets2.innerHTML='';
+    resultMsg2.innerHTML='';
+    pool1=[];
+    pool2=[];
+    section2Created=false;
+    excludedArray1=[];
+    resetOverlay.hidden=true;
+  });
+})();
+</script>
+
+
+</body></html>
