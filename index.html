@@ -547,60 +547,90 @@
     return tessWorkerPromise;
   }
 
-  // 사진을 키우거나 줄이고 흑백 대비를 높여 인식률을 올린다
-  function preprocessImage(file){
+  // 사진 파일을 이미지로 읽는다
+  function loadImage(file){
     return new Promise(function(resolve,reject){
       const url=URL.createObjectURL(file);
       const img=new Image();
-      img.onload=function(){
-        const targetW=1200; // 너무 크게 키우면 오히려 인식률이 떨어져서 1200px 근처로 맞춘다
-        const scale=Math.min(1.5, targetW/img.width);
-        const w=Math.round(img.width*scale), h=Math.round(img.height*scale);
-        const cv=document.createElement('canvas');
-        cv.width=w; cv.height=h;
-        const ctx=cv.getContext('2d');
-        ctx.drawImage(img,0,0,w,h);
-        try{
-          const d=ctx.getImageData(0,0,w,h), p=d.data;
-          let min=255,max=0;
-          for(let i=0;i<p.length;i+=4){
-            const g=(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114);
-            p[i]=g; if(g<min)min=g; if(g>max)max=g;
-          }
-          const range=Math.max(1,max-min);
-          for(let i=0;i<p.length;i+=4){
-            const v=Math.max(0,Math.min(255,(p[i]-min)*255/range));
-            p[i]=p[i+1]=p[i+2]=v;
-          }
-          ctx.putImageData(d,0,0);
-        }catch(e){ /* 대비 보정 실패해도 원본으로 계속 */ }
-        URL.revokeObjectURL(url);
-        resolve(cv);
-      };
+      img.onload=function(){ URL.revokeObjectURL(url); resolve(img); };
       img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('image')); };
       img.src=url;
     });
   }
 
-  // 인식된 글자에서 로또 줄(1~45 숫자 6개)을 뽑는다. 날짜/회차/바코드 같은 긴 숫자는 무시된다.
-  function parseLottoRows(lineTexts){
-    const rows=[];
-    lineTexts.forEach(function(t){
-      // 날짜/시간/회차/바코드 줄(4자리 이상 숫자, '/', ':')은 로또 번호 줄이 아니므로 건너뛴다
-      if(/\d{4,}|[\/:]/.test(t)) return;
-      const nums=[];
-      String(t).split(/[^0-9]+/).forEach(function(tok){
-        if(/^\d{1,2}$/.test(tok)){
-          const n=parseInt(tok,10);
-          if(n>=1 && n<=45) nums.push(n);
+  // 사진을 지정한 가로 크기로 맞추고(옵션: 흑백 대비 보정) 캔버스로 만든다
+  function scaledCanvas(img, targetW, contrast){
+    const f=targetW/img.width;
+    const w=Math.round(img.width*f), h=Math.round(img.height*f);
+    const cv=document.createElement('canvas');
+    cv.width=w; cv.height=h;
+    const ctx=cv.getContext('2d');
+    ctx.drawImage(img,0,0,w,h);
+    if(contrast){
+      try{
+        const d=ctx.getImageData(0,0,w,h), p=d.data;
+        let min=255,max=0;
+        for(let i=0;i<p.length;i+=4){
+          const g=(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114);
+          p[i]=g; if(g<min)min=g; if(g>max)max=g;
         }
-      });
-      // 같은 줄에서 중복 제거, 6개 초과면 뒤의 6개(앞쪽 A/자동 등의 잡음 제외)
-      const uniq=nums.filter(function(n,i){ return nums.indexOf(n)===i; });
-      // 4개 이상 읽힌 줄만 로또 줄로 본다(날짜 등 잡음 줄 제외). 6개 미만이면 읽은 것만 채우고 나머지는 비워 둔다
-      if(uniq.length>=4) rows.push(uniq.slice(-6));
+        const range=Math.max(1,max-min);
+        for(let i=0;i<p.length;i+=4){
+          const v=Math.max(0,Math.min(255,(p[i]-min)*255/range));
+          p[i]=p[i+1]=p[i+2]=v;
+        }
+        ctx.putImageData(d,0,0);
+      }catch(e){ /* 대비 보정 실패해도 원본으로 계속 */ }
+    }
+    return cv;
+  }
+
+  // 한 줄 글자에서 1~45 숫자들을 뽑는다.
+  // 용지의 세로 "자동" 글자가 첫 숫자 앞에 붙어 3자리로 읽히면(예: 206) 뒤 2자리만 쓴다. 4자리 이상은 무시.
+  function lineTokens(t){
+    const out=[];
+    String(t).split(/[^0-9]+/).forEach(function(k){
+      let n=NaN;
+      if(k.length===1 || k.length===2) n=parseInt(k,10);
+      else if(k.length===3) n=parseInt(k.slice(1),10);
+      if(n>=1 && n<=45) out.push(n);
     });
-    return rows.slice(0,5);
+    return out;
+  }
+  function isAscending(a){
+    for(let i=1;i<a.length;i++) if(a[i]<=a[i-1]) return false;
+    return true;
+  }
+  // 한 줄을 로또 줄 후보로 바꾼다. 로또 용지의 번호는 항상 오름차순이므로,
+  // 오름차순인 6개 묶음을 찾으면 valid, 못 찾으면 읽은 만큼만 담고 valid=false
+  function rowFromLine(t){
+    // 날짜/시간/회차/바코드 줄(4자리 이상 숫자, '/', ':')은 번호 줄이 아니다
+    if(/\d{4,}|[\/:]/.test(t)) return null;
+    const tk=lineTokens(t);
+    if(tk.length<4) return null;
+    for(let s=tk.length-6;s>=0;s--){
+      const win=tk.slice(s,s+6);
+      if(win.length===6 && isAscending(win)) return {nums:win, valid:true};
+    }
+    const uniq=tk.filter(function(n,i){ return tk.indexOf(n)===i; }).slice(-6);
+    return {nums:uniq, valid:false};
+  }
+  // 여러 번 읽은 결과를 줄별로 비교해, 오름차순이고 가장 많이 일치한 후보를 고른다(다수결)
+  function chooseRows(passes){
+    const out=[];
+    for(let i=0;i<5;i++){
+      const cands=passes.map(function(p){ return p[i]; }).filter(Boolean);
+      if(!cands.length) break;
+      let best=null, bestScore=-1;
+      cands.forEach(function(c){
+        const key=c.nums.join();
+        const same=cands.filter(function(o){ return o.nums.join()===key; }).length;
+        const score=(c.valid?10:0)+same+c.nums.length/10;
+        if(score>bestScore){ bestScore=score; best=c; }
+      });
+      out.push(best.nums);
+    }
+    return out;
   }
 
   ocrBtn.addEventListener('click', function(){
@@ -616,15 +646,22 @@
     ocrBtn.disabled=true;
     try{
       setOcrMsg('사진을 준비하고 있습니다...');
-      const canvas=await preprocessImage(file);
+      const img=await loadImage(file);
       setOcrMsg('인식 도구를 불러오는 중입니다 (처음 한 번은 조금 걸려요)...');
       const worker=await getWorker();
-      setOcrMsg('사진에서 번호를 인식하고 있습니다...');
-      const res=await worker.recognize(canvas);
-      const data=res.data||{};
-      let lineTexts=(data.lines||[]).map(function(l){ return l.text; });
-      if(!lineTexts.length && data.text) lineTexts=String(data.text).split('\n');
-      const rows=parseLottoRows(lineTexts);
+      // 숫자만 읽도록 하고(세로 "자동" 같은 글자 잡음 감소), 크기를 달리해 3번 읽어 다수결로 정한다
+      await worker.setParameters({tessedit_pageseg_mode:'6', tessedit_char_whitelist:'0123456789 '});
+      const plans=[[1800,false],[1500,false],[1200,true]];
+      const passes=[];
+      for(let i=0;i<plans.length;i++){
+        setOcrMsg('사진에서 번호를 인식하고 있습니다... ('+(i+1)+'/'+plans.length+')');
+        const res=await worker.recognize(scaledCanvas(img, plans[i][0], plans[i][1]));
+        const data=res.data||{};
+        let lineTexts=(data.lines||[]).map(function(l){ return l.text; });
+        if(!lineTexts.length && data.text) lineTexts=String(data.text).split('\n');
+        passes.push(lineTexts.map(rowFromLine).filter(Boolean).slice(0,5));
+      }
+      const rows=chooseRows(passes);
       let filled=0, partial=0;
       rows.forEach(function(nums,idx){
         const s=idx+1;
