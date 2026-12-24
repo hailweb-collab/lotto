@@ -92,6 +92,7 @@
   .btn-row{display:flex;gap:8px;flex-wrap:wrap}
   .btn-row button{flex:1;min-width:0}
   .ocr-main-btn{border-color:var(--ball-2);color:var(--ball-2)}
+  .xm{font-size:1.7em;line-height:1;vertical-align:middle;display:inline-block}
 
   .balls{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
   .ball{
@@ -204,8 +205,8 @@
     <h2><span class="eyebrow">6개 번호 랜덤으로 생성됨</span></h2>
     <div class="balls" id="quickBalls"></div>
     <div class="btn-row">
-      <button id="quickBtn">랜덤 6개 생성 🎄</button>
-      <button id="quickAddBtn">입력란에 추가 🎄</button>
+      <button id="quickBtn">랜덤 6개 생성 <span class="xm">🎄</span></button>
+      <button id="quickAddBtn">입력란에 추가 <span class="xm">🎄</span></button>
     </div>
     <p class="hint" id="quickMsg"></p>
   </div>
@@ -213,14 +214,14 @@
   <div class="card">
     <p class="hint">아래에 숫자를 입력하면 그 숫자 제외한 나머지 숫자들로 랜덤하게 5개 세트 조합을 만듭니다.</p>
     <div class="btn-row">
-      <button type="button" class="ocr-main-btn" id="ocrBtn">🎄 사진으로 한번에 입력 (촬영/업로드) 🎄</button>
+      <button type="button" class="ocr-main-btn" id="ocrBtn"><span class="xm">🎄</span> 사진으로 한번에 입력 (촬영/업로드) <span class="xm">🎄</span></button>
     </div>
     <p class="hint" id="ocrMsg"></p>
     <input type="file" id="ocrFileInput" accept="image/*" hidden>
     <div id="inputSets" style="display:flex;flex-direction:column;gap:10px"></div>
     <div class="btn-row">
       <button id="clearAllBtn">전체 비우기</button>
-      <button class="primary" id="genBtn">생성 🎄</button>
+      <button class="primary" id="genBtn">생성 <span class="xm">🎄</span></button>
     </div>
   </div>
 
