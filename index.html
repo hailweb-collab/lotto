@@ -55,7 +55,7 @@
   }
   .wrap{max-width:480px;margin:0 auto;padding-block:20px 48px;display:flex;flex-direction:column;gap:20px}
 
-  h1{font-size:1.3rem;margin:0;letter-spacing:-.01em}
+  h1{font-size:1.1rem;margin:0;letter-spacing:-.01em}
   .sub{color:var(--muted);font-size:.82rem;margin:2px 0 0}
 
   .card{
@@ -92,7 +92,12 @@
   .btn-row{display:flex;gap:8px;flex-wrap:wrap}
   .btn-row button{flex:1;min-width:0}
   .ocr-main-btn{border-color:var(--ball-2);color:var(--ball-2)}
-  .xm{font-size:1.7em;line-height:1;vertical-align:middle;display:inline-block}
+  /* 크리스마스 트리 이모지: 글자와 높이를 맞추고, 좁은 폰에서도 줄이 갈라지지 않게 한다 */
+  button{display:inline-flex;align-items:center;justify-content:center;gap:.25em}
+  .btn-row button{white-space:nowrap;padding-left:8px;padding-right:8px}
+  .xm{font-size:1.7em;line-height:1;display:inline-block;vertical-align:baseline;position:relative;top:-.07em}
+  h1 .xm{font-size:1.2em;top:-.05em;vertical-align:-.1em}
+  .result-headline .xm{font-size:1.5em;vertical-align:-.12em;top:0}
 
   .balls{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
   .ball{
@@ -195,7 +200,7 @@
 <div class="wrap">
   <div class="top-bar">
     <div>
-      <h1>크리스마스 선물은 로또 1등 <span class="xm">🎄</span></h1>
+      <h1>크리스마스 선물은 로또&nbsp;1등&nbsp;<span class="xm">🎄</span></h1>
       <p class="sub">1~45 중 랜덤 번호 생성 · 내가 입력한 번호를 제외한 조합 만들기</p>
     </div>
     <button type="button" class="reset-btn" id="resetBtn">초기화</button>
