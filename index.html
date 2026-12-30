@@ -579,30 +579,81 @@
     });
   }
 
-  // 사진을 지정한 가로 크기로 맞추고(옵션: 흑백 대비 보정) 캔버스로 만든다
-  function scaledCanvas(img, targetW, contrast){
-    const f=targetW/img.width;
-    const w=Math.round(img.width*f), h=Math.round(img.height*f);
+  function newCanvas(w,h){
     const cv=document.createElement('canvas');
-    cv.width=w; cv.height=h;
-    const ctx=cv.getContext('2d');
-    ctx.drawImage(img,0,0,w,h);
-    if(contrast){
-      try{
-        const d=ctx.getImageData(0,0,w,h), p=d.data;
-        let min=255,max=0;
-        for(let i=0;i<p.length;i+=4){
-          const g=(p[i]*0.299+p[i+1]*0.587+p[i+2]*0.114);
-          p[i]=g; if(g<min)min=g; if(g>max)max=g;
-        }
-        const range=Math.max(1,max-min);
-        for(let i=0;i<p.length;i+=4){
-          const v=Math.max(0,Math.min(255,(p[i]-min)*255/range));
-          p[i]=p[i+1]=p[i+2]=v;
-        }
-        ctx.putImageData(d,0,0);
-      }catch(e){ /* 대비 보정 실패해도 원본으로 계속 */ }
+    cv.width=Math.max(1,Math.round(w)); cv.height=Math.max(1,Math.round(h));
+    return cv;
+  }
+  function grayOf(cv){
+    const p=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
+    const g=new Uint8Array(cv.width*cv.height);
+    for(let i=0;i<g.length;i++) g[i]=(p[i*4]*299+p[i*4+1]*587+p[i*4+2]*114)/1000;
+    return g;
+  }
+  // 주변 평균보다 어두운 점을 글자로 본다(그림자/어두운 사진에 강함). 1=글자
+  function inkMask(g,w,h,r,k){
+    const sum=new Float64Array((w+1)*(h+1));
+    for(let y=0;y<h;y++){
+      let row=0;
+      for(let x=0;x<w;x++){ row+=g[y*w+x]; sum[(y+1)*(w+1)+x+1]=sum[y*(w+1)+x+1]+row; }
     }
+    const m=new Uint8Array(w*h);
+    for(let y=0;y<h;y++){
+      const y0=Math.max(0,y-r), y1=Math.min(h,y+r+1);
+      for(let x=0;x<w;x++){
+        const x0=Math.max(0,x-r), x1=Math.min(w,x+r+1);
+        const mean=(sum[y1*(w+1)+x1]-sum[y0*(w+1)+x1]-sum[y1*(w+1)+x0]+sum[y0*(w+1)+x0])/((y1-y0)*(x1-x0));
+        if(g[y*w+x]<mean*k) m[y*w+x]=1;
+      }
+    }
+    return m;
+  }
+  // 사진의 기울기(도)를 찾는다: 글자 줄이 수평일 때 가로줄별 글자 수의 들쭉날쭉함이 가장 크다
+  function estimateSkew(img){
+    const w=600, h=Math.round(img.height*w/img.width);
+    const cv=newCanvas(w,h);
+    cv.getContext('2d').drawImage(img,0,0,w,h);
+    const m=inkMask(grayOf(cv),w,h,12,0.82);
+    const xs=[], ys=[];
+    // 가장자리(책상 모서리 등)는 빼고 가운데 영역의 글자만 사용
+    for(let y=Math.round(h*0.08);y<h*0.92;y++) for(let x=Math.round(w*0.08);x<w*0.92;x++) if(m[y*w+x]){ xs.push(x-w/2); ys.push(y-h/2); }
+    if(xs.length<200) return 0;
+    function score(deg){
+      const t=Math.tan(deg*Math.PI/180), bins=new Float64Array(h*2);
+      for(let i=0;i<xs.length;i++){ const b=Math.round(ys[i]-xs[i]*t)+h; if(b>=0 && b<bins.length) bins[b]++; }
+      let s=0; for(let i=0;i<bins.length;i++) s+=bins[i]*bins[i];
+      return s;
+    }
+    let best=0, bs=score(0);
+    for(let d=-12; d<=12; d+=0.5){ const s=score(d); if(s>bs){ bs=s; best=d; } }
+    const c=best;
+    for(let d=c-0.4; d<=c+0.4; d+=0.1){ const s=score(d); if(s>bs){ bs=s; best=d; } }
+    return best;
+  }
+  // 기울기를 바로잡아 가로 1600px 기준 그림을 만든다
+  function deskewed(img){
+    const deg=estimateSkew(img), w=1600, h=Math.round(img.height*w/img.width);
+    const cv=newCanvas(w,h), c=cv.getContext('2d');
+    c.fillStyle='#bbb'; c.fillRect(0,0,w,h);
+    c.translate(w/2,h/2); c.rotate(-deg*Math.PI/180); c.drawImage(img,-w/2,-h/2,w,h);
+    return cv;
+  }
+  // 기준 그림의 세로 구간(y0~y1, 0~1 비율)을 잘라 원하는 크기/방식으로 만든다
+  function variant(base, targetW, mode, y0, y1){
+    const sy=base.height*y0, sh=base.height*(y1-y0);
+    const cv=newCanvas(targetW, sh*targetW/base.width), c=cv.getContext('2d');
+    c.drawImage(base,0,sy,base.width,sh,0,0,cv.width,cv.height);
+    const w=cv.width, h=cv.height, g=grayOf(cv), d=c.getImageData(0,0,w,h), p=d.data;
+    if(mode==='bw'){
+      const m=inkMask(g,w,h,Math.round(w/60),0.82);
+      for(let i=0;i<g.length;i++){ const v=m[i]?0:255; p[i*4]=p[i*4+1]=p[i*4+2]=v; }
+    }else{
+      let min=255,max=0;
+      for(let i=0;i<g.length;i++){ if(g[i]<min)min=g[i]; if(g[i]>max)max=g[i]; }
+      const range=Math.max(1,max-min);
+      for(let i=0;i<g.length;i++){ p[i*4]=p[i*4+1]=p[i*4+2]=(g[i]-min)*255/range; }
+    }
+    c.putImageData(d,0,0);
     return cv;
   }
 
@@ -636,22 +687,58 @@
     const uniq=tk.filter(function(n,i){ return tk.indexOf(n)===i; }).slice(-6);
     return {nums:uniq, valid:false};
   }
-  // 여러 번 읽은 결과를 줄별로 비교해, 오름차순이고 가장 많이 일치한 후보를 고른다(다수결)
-  function chooseRows(passes){
-    const out=[];
-    for(let i=0;i<5;i++){
-      const cands=passes.map(function(p){ return p[i]; }).filter(Boolean);
-      if(!cands.length) break;
-      let best=null, bestScore=-1;
-      cands.forEach(function(c){
-        const key=c.nums.join();
-        const same=cands.filter(function(o){ return o.nums.join()===key; }).length;
-        const score=(c.valid?10:0)+same+c.nums.length/10;
-        if(score>bestScore){ bestScore=score; best=c; }
-      });
-      out.push(best.nums);
+
+  // 여러 번 읽은 후보들을 "사진 속 세로 위치"가 같은 것끼리 묶는다.
+  // (몇 번째 줄인지로 묶으면 한 줄을 놓쳤을 때 아랫줄이 밀려 올라와 같은 줄이 두 번 들어간다)
+  function groupByPosition(cands){
+    if(!cands.length) return [];
+    const hs=cands.map(function(c){ return c.h; }).sort(function(a,b){ return a-b; });
+    const lineH=hs[Math.floor(hs.length/2)];
+    const groups=[];
+    cands.slice().sort(function(a,b){ return a.y-b.y; }).forEach(function(c){
+      const g=groups[groups.length-1];
+      if(g && c.y-g.y<lineH*0.6){
+        g.items.push(c);
+        g.y=g.items.reduce(function(s,o){ return s+o.y; },0)/g.items.length;
+      }else groups.push({y:c.y, items:[c]});
+    });
+    groups.forEach(function(g){
+      g.support=new Set(g.items.map(function(o){ return o.pass; })).size;
+      g.valid=g.items.filter(function(o){ return o.valid; }).length;
+      g.score=g.valid*3+g.support;
+    });
+    return groups;
+  }
+  // 묶음 중 로또 번호 줄 5개를 고른다(위에서 아래 순서 유지)
+  function pickGroups(groups){
+    const list=groups.filter(function(g){ return g.valid>0 && g.support>=2 || g.support>=3; });
+    const use=list.length?list:groups.filter(function(g){ return g.valid>0; });
+    if(use.length<=5) return use;
+    let best=0, bs=-1;
+    for(let i=0;i+5<=use.length;i++){
+      const s=use.slice(i,i+5).reduce(function(a,g){ return a+g.score; },0);
+      if(s>bs){ bs=s; best=i; }
     }
-    return out;
+    return use.slice(best,best+5);
+  }
+  // 한 줄의 최종 번호: 칸마다 다수결(글자 인식 신뢰도 반영)
+  function voteRow(g){
+    const valid=g.items.filter(function(o){ return o.valid; });
+    const weight=function(o){ return 1+(o.conf||0)/200; };
+    if(!valid.length){
+      return g.items.slice().sort(function(a,b){ return b.nums.length-a.nums.length || b.conf-a.conf; })[0].nums;
+    }
+    const out=[];
+    for(let k=0;k<6;k++){
+      const tally={};
+      valid.forEach(function(o){ tally[o.nums[k]]=(tally[o.nums[k]]||0)+weight(o); });
+      out.push(Number(Object.keys(tally).sort(function(a,b){ return tally[b]-tally[a]; })[0]));
+    }
+    if(isAscending(out)) return out;
+    // 칸별 조합이 어색하면 가장 많이 나온 줄 전체를 사용
+    const whole={};
+    valid.forEach(function(o){ const key=o.nums.join(); whole[key]=(whole[key]||0)+weight(o); });
+    return Object.keys(whole).sort(function(a,b){ return whole[b]-whole[a]; })[0].split(',').map(Number);
   }
 
   ocrBtn.addEventListener('click', function(){
@@ -668,22 +755,45 @@
     try{
       setOcrMsg('사진을 준비하고 있습니다...');
       const img=await loadImage(file);
+      const base=deskewed(img);
       setOcrMsg('인식 도구를 불러오는 중입니다 (처음 한 번은 조금 걸려요)...');
       const worker=await getWorker();
-      // 숫자만 읽도록 하고(세로 "자동" 같은 글자 잡음 감소), 크기를 달리해 3번 읽어 다수결로 정한다
+      // 숫자만 읽도록 하고(세로 "자동" 같은 글자 잡음 감소), 여러 방식으로 읽어 다수결로 정한다
       await worker.setParameters({tessedit_pageseg_mode:'6', tessedit_char_whitelist:'0123456789 '});
-      const plans=[[1800,false],[1500,false],[1200,true]];
-      const passes=[];
-      for(let i=0;i<plans.length;i++){
-        setOcrMsg('사진에서 번호를 인식하고 있습니다... ('+(i+1)+'/'+plans.length+')');
-        const res=await worker.recognize(scaledCanvas(img, plans[i][0], plans[i][1]));
-        const data=res.data||{};
-        let lineTexts=(data.lines||[]).map(function(l){ return l.text; });
-        if(!lineTexts.length && data.text) lineTexts=String(data.text).split('\n');
-        passes.push(lineTexts.map(rowFromLine).filter(Boolean).slice(0,5));
+      const cands=[];
+      let pass=0;
+      async function readPass(targetW, mode, y0, y1){
+        const cv=variant(base, targetW, mode, y0, y1);
+        const res=await worker.recognize(cv);
+        const id=pass++;
+        ((res.data&&res.data.lines)||[]).forEach(function(l){
+          const row=rowFromLine(String(l.text).trim());
+          if(!row || !l.bbox) return;
+          const yc=(l.bbox.y0+l.bbox.y1)/2/cv.height, hh=(l.bbox.y1-l.bbox.y0)/cv.height;
+          cands.push({nums:row.nums, valid:row.valid, conf:l.confidence||0, pass:id,
+            y:y0+yc*(y1-y0), h:hh*(y1-y0)});
+        });
       }
-      const rows=chooseRows(passes);
+      const total=6;
+      let step=0;
+      function progress(){ setOcrMsg('사진에서 번호를 인식하고 있습니다... ('+(++step)+'/'+total+')'); }
+      // 1단계: 사진 전체를 3가지 방식으로 읽어 번호 줄의 위치를 찾는다
+      for(const p of [[1600,'gray'],[1300,'gray'],[1600,'bw']]){ progress(); await readPass(p[0],p[1],0,1); }
+      // 2단계: 번호 줄 부분만 잘라 크게 다시 읽는다
+      const first=pickGroups(groupByPosition(cands));
+      if(first.length){
+        const hs=cands.map(function(c){ return c.h; }).sort(function(a,b){ return a-b; });
+        const lineH=hs[Math.floor(hs.length/2)];
+        const miss=5-first.length;
+        const y0=Math.max(0, first[0].y-lineH*(1.2+miss*1.2)), y1=Math.min(1, first[first.length-1].y+lineH*(1.2+miss*1.2));
+        for(const p of [[1600,'gray'],[1600,'bw'],[1200,'gray']]){ progress(); await readPass(p[0],p[1],y0,y1); }
+      }
+      const rows=pickGroups(groupByPosition(cands)).map(voteRow);
       let filled=0, partial=0;
+      if(rows.length){
+        // 이전에 넣은 번호가 남아 섞이지 않도록 먼저 모두 비운다
+        for(let s=1;s<=5;s++) clearSet(s);
+      }
       rows.forEach(function(nums,idx){
         const s=idx+1;
         for(let c=0;c<6;c++) document.getElementById('inp-'+s+'-'+c).value = nums[c]!==undefined ? nums[c] : '';
@@ -693,7 +803,7 @@
       if(filled===0){
         setOcrMsg('사진에서 번호를 인식하지 못했습니다. 용지가 화면에 크게, 밝고 선명하게 나오도록 다시 찍거나 직접 입력해주세요.');
       } else {
-        setOcrMsg(filled+'개 세트에 번호를 입력했습니다. 인식이 틀릴 수 있으니 숫자를 꼭 확인하고, 틀리거나 빈 칸은 직접 수정해주세요.'+(partial?' (일부 줄은 6개를 다 읽지 못했습니다)':''));
+        setOcrMsg(filled+'개 세트에 번호를 입력했습니다. 인식이 틀릴 수 있으니 숫자를 꼭 확인하고, 틀리거나 빈 칸은 직접 수정해주세요.'+((partial||filled<5)?' (일부 줄은 다 읽지 못했습니다)':''));
       }
     }catch(err){
       if(err && err.message==='load'){
