@@ -91,6 +91,21 @@
   button:active{transform:translateY(1px)}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap}
   .btn-row button{flex:1;min-width:0}
+  /* 사진 인식 중 보여주는 슬롯머신 */
+  .slot{border:3px solid #e8b423;border-radius:18px;padding:12px;background:linear-gradient(#8f1010,#5c0a0a);box-shadow:0 0 18px rgba(232,180,35,.35)}
+  .slot-title{text-align:center;color:#ffe28a;font-weight:900;font-size:.95rem;margin-bottom:10px}
+  .reels{display:flex;gap:8px;justify-content:center}
+  .reel{--h:84px;flex:1;max-width:96px;height:var(--h);overflow:hidden;border-radius:12px;background:#fff;box-shadow:inset 0 10px 14px rgba(0,0,0,.28),inset 0 -10px 14px rgba(0,0,0,.28)}
+  .strip{transform:translateY(calc(var(--h) * -3))}
+  .sym{height:var(--h);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:1.45rem;line-height:1.1;color:#3a2600}
+  .sym i{font-style:normal;font-size:1.3rem}
+  .sym.r1{background:linear-gradient(135deg,#fff1a8,#f0ab1f)}
+  .sym.r2{background:linear-gradient(135deg,#f4f7fa,#a9b4c0);color:#222b36}
+  .sym.r3{background:linear-gradient(135deg,#f3c9a0,#b9713a);color:#2e1604}
+  .reel.spin .strip{animation:reelspin .36s linear infinite}
+  @keyframes reelspin{from{transform:translateY(calc(var(--h) * -3))}to{transform:translateY(0)}}
+  .slot.win{animation:slotwin .45s ease-in-out infinite alternate}
+  @keyframes slotwin{from{box-shadow:0 0 8px rgba(255,226,138,.4)}to{box-shadow:0 0 30px 6px rgba(255,226,138,.95)}}
   .ocr-main-btn{border-color:var(--ball-2);color:var(--ball-2)}
   .red-pig{display:inline-block;width:1.25em;height:1.25em;margin-left:3px;vertical-align:-.22em}
 
@@ -215,6 +230,10 @@
     <p class="hint">아래에 숫자를 입력하면 그 숫자 제외한 나머지 숫자들로 랜덤하게 5개 세트 조합을 만듭니다.</p>
     <div class="btn-row">
       <button type="button" class="ocr-main-btn" id="ocrBtn">사진으로 한번에 입력 (촬영/업로드)</button>
+    </div>
+    <div class="slot" id="slot" hidden aria-hidden="true">
+      <div class="slot-title" id="slotTitle"></div>
+      <div class="reels"><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div><div class="reel"><div class="strip"></div></div></div>
     </div>
     <p class="hint" id="ocrMsg"></p>
     <input type="file" id="ocrFileInput" accept="image/*" hidden>
@@ -721,6 +740,43 @@
     return Object.keys(whole).sort(function(a,b){ return whole[b]-whole[a]; })[0].split(',').map(Number);
   }
 
+  // 슬롯머신: 인식하는 동안 돌아가고, 끝나면 왼쪽부터 하나씩 멈춘다
+  const slotEl=document.getElementById('slot');
+  const slotTitle=document.getElementById('slotTitle');
+  const reels=Array.from(slotEl.querySelectorAll('.reel'));
+  const SYMS=['<div class="sym r1"><i>👑</i>1등</div>','<div class="sym r2"><i>🥈</i>2등</div>','<div class="sym r3"><i>🥉</i>3등</div>'];
+  const wait=function(ms){ return new Promise(function(r){ setTimeout(r,ms); }); };
+  function slotStart(){
+    slotTitle.textContent='두구두구... 번호를 읽는 중!';
+    slotEl.classList.remove('win');
+    reels.forEach(function(reel,i){
+      const strip=reel.firstElementChild, order=[0,1,2].map(function(k){ return SYMS[(k+i)%3]; });
+      strip.innerHTML=order.join('')+order.join('')+order[0];
+      strip.style.transition=''; strip.style.transform='';
+      strip.style.animationDuration=(0.34+i*0.05)+'s';
+      reel.classList.add('spin');
+    });
+    slotEl.hidden=false;
+    slotEl.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
+  // win=true 면 1등 1등 1등, 아니면 서로 다른 그림에서 멈춘다
+  async function slotStop(win){
+    for(let i=0;i<reels.length;i++){
+      const reel=reels[i], strip=reel.firstElementChild, final=win?0:i;
+      strip.innerHTML=SYMS[(final+1)%3]+SYMS[(final+2)%3]+SYMS[(final+1)%3]+SYMS[final]+SYMS[(final+2)%3];
+      reel.classList.remove('spin');
+      strip.style.transition='none'; strip.style.transform='translateY(calc(var(--h) * -1))';
+      void strip.offsetHeight;
+      strip.style.transition='transform .45s cubic-bezier(.25,1.5,.5,1)';
+      strip.style.transform='translateY(calc(var(--h) * -3))';
+      await wait(380);
+    }
+    if(win){ slotEl.classList.add('win'); slotTitle.textContent='🎉 1등! 1등! 1등! 🎉'; }
+    else slotTitle.textContent='앗, 다시 한번!';
+    await wait(1100);
+    slotEl.hidden=true;
+  }
+
   ocrBtn.addEventListener('click', function(){
     if(ocrBusy) return;
     ocrFileInput.click();
@@ -732,6 +788,7 @@
     if(!file) return;
     ocrBusy=true;
     ocrBtn.disabled=true;
+    slotStart();
     try{
       setOcrMsg('사진을 준비하고 있습니다...');
       const img=await loadImage(file);
@@ -769,6 +826,7 @@
         for(const p of [[1600,'gray'],[1600,'bw'],[1200,'gray']]){ progress(); await readPass(p[0],p[1],y0,y1); }
       }
       const rows=pickGroups(groupByPosition(cands)).map(voteRow);
+      await slotStop(rows.length>0);
       let filled=0, partial=0;
       if(rows.length){
         // 이전에 넣은 번호가 남아 섞이지 않도록 먼저 모두 비운다
@@ -792,6 +850,7 @@
         setOcrMsg('사진 인식 중 오류가 발생했습니다. 직접 입력해주세요.');
       }
     } finally {
+      slotEl.hidden=true;
       ocrBusy=false;
       ocrBtn.disabled=false;
     }
